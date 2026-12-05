@@ -16,4 +16,27 @@ export type Parameters = Record<string, InputValue>
 export type Role = 'operator' | 'reviewer' | 'reader'
 export type Snapshot = { id: string; at: string; scenario: string; parameters: Parameters; inputs: string[]; result: Result }
 export type Handoff = { runId: string; at: string; note: string }
-export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; role: Role }
+
+export type ReshootPoint = { id: string; index: number; name: string; gapTitle: string; note: string }
+export type SlotCard = { id: string; label: string; timeLabel: string; note: string; allowedPoints: string[] }
+export type SchedulePlan = { id: string; name: string; summary: string; allocation: { slotId: string; pointId: string }[] }
+export type PlanRow = { slotId: string; slotLabel: string; pointId: string; pointName: string; available: boolean; allowed: boolean }
+export type PlanReview = {
+  planId: string
+  rows: PlanRow[]
+  covered: string[]
+  missed: { id: string; name: string; reason: string }[]
+  seamHeld: boolean
+  gateMissed: boolean
+  decision: string
+}
+export type ScheduleRequest = { requestId: string; teamId: string; slotIds: string[] }
+export type ScheduleClaim = {
+  requestId: string
+  teamId: string
+  slotIds: string[]
+  status: 'accepted' | 'rejected'
+  reason: string
+  at: string
+}
+export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; claims: ScheduleClaim[]; role: Role }

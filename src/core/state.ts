@@ -1,12 +1,13 @@
 import { fields, seedRecords } from '../domain/records'
 import { controls } from '../domain/controls'
+import { claimSlots, slots, teamById } from '../domain/schedule'
 import { readState, writeState } from './storage'
 import { evaluate } from '../domain/analysis'
 import { validateFields } from './validation'
-import type { Item, Parameters, Role, Snapshot, State } from './types'
+import type { Item, Parameters, Role, ScheduleClaim, ScheduleRequest, Snapshot, State } from './types'
 
 export function createWorkspace() {
-  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator' }
+  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], claims: [], role: 'operator' }
   const observers = new Set<() => void>()
 
   function commit(next: State) {
@@ -65,6 +66,24 @@ export function createWorkspace() {
       if (current.handoffs.some(handoff => handoff.runId === runId)) return '这份记录已签发。'
       const handoffs = [{ runId, at: new Date().toISOString(), note: note.trim() }, ...current.handoffs]
       return commit({ ...current, handoffs })
+    },
+    // 两组同时提交用机时段：撞档的一组整单退回，不占没人争的后一档。
+    // 同一申请单号的中断重试由领域层幂等回放，不重复占档。
+    submitClaims(requests: ScheduleRequest[]) {
+      if (current.role === 'reader') return '访客仅可查看领用台账。'
+      if (!requests.length) return '没有可提交的申领。'
+      for (const request of requests) {
+        if (!request.requestId.trim()) return '每组都需要申请单号，中断重试才能对上原单。'
+        if (!teamById(request.teamId)) return '存在无效的申领组别。'
+        if (!request.slotIds.every(id => slots.some(slot => slot.id === id))) return '存在不存在的用机时段。'
+        if (new Set(request.slotIds).size !== request.slotIds.length) return '同一组内存在重复时段。'
+      }
+      const claims: ScheduleClaim[] = claimSlots(requests, current.claims)
+      return commit({ ...current, claims })
+    },
+    clearClaims() {
+      if (current.role === 'reader') return '访客仅可查看领用台账。'
+      return commit({ ...current, claims: [] })
     },
   }
 }

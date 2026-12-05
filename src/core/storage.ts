@@ -8,6 +8,8 @@ export function readState(): State | undefined {
     const data = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!data || !Array.isArray(data.items) || !Array.isArray(data.runs) || !Array.isArray(data.handoffs)) return
     if (!['operator', 'reviewer', 'reader'].includes(data.role)) return
+    // 旧版本浏览器状态没有云台领用台账，补一个空数组，保留既有签单。
+    if (!Array.isArray(data.claims)) data.claims = []
     return data
   } catch {
     return undefined
